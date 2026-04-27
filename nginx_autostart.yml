@@ -1,0 +1,54 @@
+---
+- name: Налаштування автозапуску nginx на клонованій ВМ
+  hosts: host
+  become: yes
+  become_method: sudo
+
+  tasks:
+    # 1. Перевірка, що nginx встановлений
+    - name: Перевірка наявності nginx
+      command: which nginx
+      register: nginx_check
+      ignore_errors: yes
+
+    - name: Вивід інформації про nginx
+      debug:
+        msg: "📦 Nginx знайдено: {{ nginx_check.stdout }}"
+
+    # 2. Налаштування автозапуску nginx
+    - name: Включення автозапуску nginx
+      systemd:
+        name: nginx
+        enabled: yes
+        state: started
+
+    # 3. Перевірка статусу автозапуску
+    - name: Перевірка, чи nginx доданий в автозавантаження
+      command: systemctl is-enabled nginx
+      register: nginx_enabled
+
+    - name: Вивід статусу автозапуску
+      debug:
+        msg: "✅ Nginx автозапуск: {{ nginx_enabled.stdout }}"
+
+    # 4. Перевірка, чи nginx запущений зараз
+    - name: Перевірка статусу роботи nginx
+      command: systemctl is-active nginx
+      register: nginx_active
+
+    - name: Вивід статусу роботи
+      debug:
+        msg: "🟢 Nginx статус: {{ nginx_active.stdout }}"
+
+    # 5. Альтернативна перевірка через curl
+    - name: Перевірка доступу до веб-сторінки
+      uri:
+        url: http://localhost
+        return_content: yes
+      register: webpage
+      ignore_errors: yes
+
+    - name: Вивід результату перевірки
+      debug:
+        msg: "🌐 Веб-сторінка доступна, розмір: {{ webpage.content | length }} байт"
+      when: webpage.status == 200

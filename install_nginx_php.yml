@@ -1,0 +1,66 @@
+---
+- name: Встановлення nginx та PHP на хост-ВМ (клон)
+  hosts: host
+  become: yes
+  become_method: sudo
+
+  tasks:
+    # 1. Оновлення кешу пакетів APT
+    - name: Оновлення кешу пакетів
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    # 2. Встановлення nginx
+    - name: Встановлення nginx
+      apt:
+        name: nginx
+        state: present
+
+    # 3. Встановлення PHP та необхідних модулів
+    - name: Встановлення PHP та модулів
+      apt:
+        name:
+          - php-fpm
+          - php-cli
+          - php-common
+          - php-mbstring
+          - php-xml
+          - php-curl
+        state: present
+
+    # 4. Запуск та автозапуск nginx
+    - name: Запуск та включення nginx
+      systemd:
+        name: nginx
+        state: started
+        enabled: yes
+
+    # 5. Запуск та автозапуск php-fpm
+    - name: Запуск та включення php-fpm
+      systemd:
+        name: "{{ item }}"
+        state: started
+        enabled: yes
+      loop:
+        - php8.1-fpm
+        - php8.2-fpm
+      ignore_errors: yes
+
+    # 6. Перевірка статусу nginx
+    - name: Перевірка статусу nginx
+      command: systemctl is-active nginx
+      register: nginx_status
+
+    - name: Вивід статусу nginx
+      debug:
+        msg: "✅ Nginx статус: {{ nginx_status.stdout }}"
+
+    # 7. Перевірка, чи php-fpm працює
+    - name: Перевірка php-fpm процесів
+      shell: ps aux | grep php-fpm | grep -v grep
+      register: php_processes
+
+    - name: Вивід PHP процесів
+      debug:
+        msg: "{{ php_processes.stdout_lines }}"
